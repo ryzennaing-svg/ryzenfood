@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant POS System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .hidden { display: none; }
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-zoom { animation: zoomIn 0.2s ease-out; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-800">
+
+    <header class="bg-white border-b px-6 py-4 flex justify-between items-center sticky top-0 z-50">
+        <div class="flex items-center gap-2">
+            <div class="bg-blue-600 p-2 rounded-lg text-white">
+                <i class="fas fa-utensils text-xl"></i>
+            </div>
+            <h1 class="font-black text-xl tracking-tight">ryzenfoodtop <span class="text-blue-600">1</span></h1>
+        </div>
+        
+        <nav class="flex bg-gray-100 p-1 rounded-xl">
+            <button onclick="switchTab('tables')" id="tab-tables" class="px-6 py-2 rounded-lg text-sm font-bold transition-all bg-white shadow text-blue-600">
+                <i class="fas fa-th-large mr-2"></i> Tables
+            </button>
+            <button onclick="switchTab('kitchen')" id="tab-kitchen" class="px-6 py-2 rounded-lg text-sm font-bold transition-all text-gray-500 relative">
+                <i class="fas fa-hat-chef mr-2"></i> Kitchen
+                <span id="kitchen-badge" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] hidden items-center justify-center rounded-full">0</span>
+            </button>
+        </nav>
+
+        <div class="flex items-center gap-3">
+            <div id="sync-loader" class="hidden"><i class="fas fa-circle-notch fa-spin text-blue-600"></i></div>
+            <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center text-gray-500 border border-gray-300">
+                <i class="fas fa-user"></i>
+            </div>
+        </div>
+    </header>
+
+    <main class="p-4 max-w-7xl mx-auto">
+        <section id="view-tables" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-4">
+            <!-- Tables -->
+        </section>
+
+        <section id="view-menu" class="hidden flex flex-col md:flex-row gap-6">
+            <div class="flex-1">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-black">Table <span id="current-table-display" class="text-blue-600"></span> - Menu</h2>
+                    <button onclick="switchTab('tables')" class="text-gray-400 hover:text-gray-600 p-2"><i class="fas fa-times text-xl"></i></button>
+                </div>
+                <div id="menu-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+            
+            <div class="w-full md:w-80 bg-white p-6 rounded-3xl shadow-sm border h-fit sticky top-24">
+                <h3 class="font-bold text-lg mb-4 flex items-center gap-2 text-blue-600">
+                    <i class="fas fa-shopping-cart"></i> ယခုအော်ဒါ
+                </h3>
+                <div id="cart-items" class="space-y-4 mb-6 max-h-[400px] overflow-y-auto pr-2">
+                    <p class="text-center text-gray-400 py-10">အော်ဒါမရှိသေးပါ</p>
+                </div>
+                <div class="border-t pt-4 space-y-4">
+                    <div class="flex justify-between font-black text-xl">
+                        <span>စုစုပေါင်း</span>
+                        <span id="cart-total">0 Ks</span>
+                    </div>
+                    <button onclick="submitOrder()" id="btn-submit-order" disabled class="w-full bg-green-600 hover:bg-green-700 text-white py-4 rounded-2xl font-bold transition-all shadow-lg disabled:bg-gray-300">
+                        မီးဖိုချောင်သို့ပို့မည် <i class="fas fa-paper-plane ml-2"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-kitchen" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Kitchen Content -->
+        </section>
+    </main>
+
+    <!-- Modals (Action & Checkout) -->
+    <div id="modal-action" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-[100] p-4">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl animate-zoom">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-black">Table <span id="action-table-num"></span></h3>
+                <button onclick="closeModal('modal-action')" class="p-2 hover:bg-gray-100 rounded-full"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="grid gap-4">
+                <button onclick="goToMenu()" class="flex items-center gap-4 p-4 bg-blue-50 text-blue-700 rounded-2xl border border-blue-100 hover:bg-blue-100 transition-all">
+                    <div class="bg-blue-600 p-3 rounded-xl text-white"><i class="fas fa-plus-circle text-xl"></i></div>
+                    <div class="text-left"><div class="font-bold">ထပ်မှာမည်</div><div class="text-xs opacity-70">Menu စာရင်းသို့သွားမည်</div></div>
+                </button>
+                <button onclick="openCheckout()" class="flex items-center gap-4 p-4 bg-green-50 text-green-700 rounded-2xl border border-green-100 hover:bg-green-100 transition-all">
+                    <div class="bg-green-600 p-3 rounded-xl text-white"><i class="fas fa-receipt text-xl"></i></div>
+                    <div class="text-left"><div class="font-bold">ငွေရှင်းမည်</div><div class="text-xs opacity-70">Bill စုစုပေါင်း ကြည့်မည်</div></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-checkout" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-[100] p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl animate-zoom">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-black"><i class="fas fa-receipt text-blue-600 mr-2"></i> Bill - Table <span id="checkout-table-num"></span></h3>
+                <button onclick="closeModal('modal-checkout')" class="p-2 hover:bg-gray-100 rounded-full"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="checkout-items" class="space-y-3 mb-6 max-h-[50vh] overflow-y-auto border-b border-dashed pb-4"></div>
+            <div class="bg-gray-50 p-4 rounded-2xl mb-6 flex justify-between text-xl font-black text-blue-700">
+                <span>စုစုပေါင်း</span>
+                <span id="checkout-total">0 Ks</span>
+            </div>
+            <button onclick="finalizeCheckout()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold shadow-lg hover:bg-blue-700 transition-all">
+                ငွေရှင်းပြီးပြီ (Paid)
+            </button>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-2xl shadow-2xl hidden items-center gap-3 z-[200] animate-zoom">
+        <i class="fas fa-check-circle text-green-400"></i>
+        <span id="toast-msg" class="text-sm font-medium"></span>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        // အရေးကြီးသည်- သင်၏ Google Web App URL ကို အောက်တွင် ထည့်ပါ
+        const GOOGLE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycbxgMPiE5qb-jFaXxJ_kKcWLNzoUcrvtPDTU75nhmTJsyII2tyNwIhYJK5hSjPghOFlqSA/exec"; 
+        const TOTAL_TABLES = 20;
+
+        let orders = [];
+        let cart = [];
+        let selectedTable = null;
+        let menuItems = [
+            { id: 1, name: "ထမင်းကြော်", price: 3500, category: "Main", image: "https://i.imgur.com/rN309rL.jpeg" },
+            { id: 2, name: "ခေါက်ဆွဲကြော်", price: 3500, category: "Main", image: "https://i.imgur.com/vH95F9V.jpeg" },
+            { id: 3, name: "ကြက်တောင်ပံကြော်", price: 5000, category: "Snack", image: "https://i.imgur.com/H1X9F6V.jpeg" },
+            { id: 4, name: "လက်ဖက်ရည်", price: 1500, category: "Drink", image: "https://i.imgur.com/m2pB70C.jpeg" },
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTables();
+            renderMenu();
+        });
+
+        function switchTab(tab) {
+            document.getElementById('view-tables').classList.add('hidden');
+            document.getElementById('view-menu').classList.add('hidden');
+            document.getElementById('view-kitchen').classList.add('hidden');
+            
+            const btnTables = document.getElementById('tab-tables');
+            const btnKitchen = document.getElementById('tab-kitchen');
+
+            if (btnTables) btnTables.className = 'px-6 py-2 rounded-lg text-sm font-bold transition-all text-gray-500';
+            if (btnKitchen) btnKitchen.className = 'px-6 py-2 rounded-lg text-sm font-bold transition-all text-gray-500 relative';
+
+            const targetView = document.getElementById(`view-${tab}`);
+            if (targetView) targetView.classList.remove('hidden');
+            
+            const targetBtn = document.getElementById(`tab-${tab}`);
+            if (targetBtn) {
+                targetBtn.className = 'px-6 py-2 rounded-lg text-sm font-bold transition-all bg-white shadow text-blue-600 relative';
+            }
+
+            if (tab === 'kitchen') renderKitchen();
+        }
+
+        function renderTables() {
+            const container = document.getElementById('view-tables');
+            if (!container) return;
+            container.innerHTML = '';
+            for (let i = 1; i <= TOTAL_TABLES; i++) {
+                const tableOrders = orders.filter(o => o.tableNo == i && o.status !== 'ပြီးပြီ');
+                const isCooking = tableOrders.some(o => o.status === 'ချက်ပြုတ်');
+                const isPending = tableOrders.some(o => o.status === 'လက်ခံ');
+                const anyActive = orders.some(o => o.tableNo == i);
+
+                let statusHTML = '';
+                let bgClass = 'bg-white border-gray-200 text-gray-600 hover:border-blue-500';
+
+                if (isCooking) {
+                    bgClass = 'bg-orange-100 border-2 border-orange-500 text-orange-700';
+                    statusHTML = `<span class="text-[10px] animate-pulse font-bold"><i class="fas fa-fire"></i> ချက်ပြုတ်ဆဲ</span>`;
+                } else if (isPending) {
+                    bgClass = 'bg-blue-50 border-2 border-blue-300 text-blue-700';
+                    statusHTML = `<span class="text-[10px] font-bold">အော်ဒါရောက်ပြီ</span>`;
+                } else if (anyActive) {
+                    bgClass = 'bg-green-50 border border-green-300 text-green-700';
+                    statusHTML = `<span class="text-[10px] font-bold">စားသုံးဆဲ</span>`;
+                }
+
+                container.innerHTML += `
+                    <button onclick="handleTableClick(${i})" class="h-24 rounded-2xl flex flex-col items-center justify-center transition-all shadow-sm border ${bgClass}">
+                        <span class="text-[10px] font-bold opacity-60">Table</span>
+                        <span class="text-2xl font-black">${i}</span>
+                        ${statusHTML}
+                    </button>
+                `;
+            }
+        }
+
+        function handleTableClick(num) {
+            selectedTable = num;
+            document.getElementById('action-table-num').innerText = num;
+            document.getElementById('modal-action').style.display = 'flex';
+        }
+
+        function goToMenu() {
+            closeModal('modal-action');
+            if (selectedTable) {
+                document.getElementById('current-table-display').innerText = selectedTable;
+                switchTab('menu');
+            }
+        }
+
+        function renderMenu() {
+            const container = document.getElementById('menu-container');
+            if (!container) return;
+            container.innerHTML = menuItems.map(item => `
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden group">
+                    <img src="${item.image}" class="h-32 w-full object-cover group-hover:scale-105 transition-all">
+                    <div class="p-4 flex justify-between items-center">
+                        <div>
+                            <div class="font-bold text-sm">${item.name}</div>
+                            <div class="text-xs text-blue-600 font-bold">${item.price.toLocaleString()} Ks</div>
+                        </div>
+                        <button onclick="addToCart(${item.id})" class="bg-blue-600 text-white p-3 rounded-xl"><i class="fas fa-plus"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(id) {
+            const item = menuItems.find(i => i.id === id);
+            const exists = cart.find(c => c.id === id);
+            if (exists) exists.qty++; else cart.push({ ...item, qty: 1 });
+            updateCartUI();
+        }
+
+        function updateQty(id, delta) {
+            const item = cart.find(i => i.id === id);
+            if (!item) return;
+            item.qty += delta;
+            if (item.qty < 1) cart = cart.filter(i => i.id !== id);
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const container = document.getElementById('cart-items');
+            if (!container) return;
+            if (cart.length === 0) {
+                container.innerHTML = `<p class="text-center text-gray-400 py-10">အော်ဒါမရှိသေးပါ</p>`;
+                document.getElementById('cart-total').innerText = '0 Ks';
+                document.getElementById('btn-submit-order').disabled = true;
+                return;
+            }
+            container.innerHTML = cart.map(item => `
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl">
+                    <div class="flex-1">
+                        <div class="text-sm font-bold">${item.name}</div>
+                        <div class="text-[10px] text-gray-500">${(item.price * item.qty).toLocaleString()} Ks</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="updateQty(${item.id}, -1)"><i class="fas fa-minus text-xs"></i></button>
+                        <span class="font-bold text-sm">${item.qty}</span>
+                        <button onclick="updateQty(${item.id}, 1)"><i class="fas fa-plus text-xs"></i></button>
+                    </div>
+                </div>
+            `).join('');
+            const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            document.getElementById('cart-total').innerText = total.toLocaleString() + ' Ks';
+            document.getElementById('btn-submit-order').disabled = false;
+        }
+
+        async function submitOrder() {
+            if (cart.length === 0 || !selectedTable) return;
+            
+            const newOrder = {
+                id: Date.now(),
+                tableNo: selectedTable,
+                items: JSON.parse(JSON.stringify(cart)),
+                status: 'လက်ခံ',
+                timestamp: new Date().toLocaleTimeString('my-MM', { hour12: true }),
+                total: cart.reduce((sum, item) => sum + (item.price * item.qty), 0)
+            };
+
+            orders.push(newOrder);
+            cart = [];
+            updateCartUI();
+            switchTab('tables');
+            renderTables();
+            showToast(`Table ${newOrder.tableNo} အတွက် အော်ဒါ ပို့လိုက်ပါပြီ။`);
+
+            // --- GOOGLE SHEET SYNC ---
+            if (GOOGLE_SHEET_API_URL) {
+                const loader = document.getElementById('sync-loader');
+                if (loader) loader.classList.remove('hidden');
+                
+                try {
+                    // Google Apps Script requires data via POST. 
+                    // No-cors mode is used because we don't need to read the response.
+                    await fetch(GOOGLE_SHEET_API_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'addOrder', order: newOrder })
+                    });
+                } catch (e) { 
+                    console.error("Sync Error:", e);
+                } finally {
+                    if (loader) loader.classList.add('hidden');
+                }
+            }
+        }
+
+        function renderKitchen() {
+            const container = document.getElementById('view-kitchen');
+            if (!container) return;
+            const activeOrders = orders.filter(o => o.status !== 'ပြီးပြီ');
+            const badge = document.getElementById('kitchen-badge');
+            if (badge) {
+                badge.innerText = activeOrders.length;
+                badge.style.display = activeOrders.length > 0 ? 'flex' : 'none';
+            }
+            if (activeOrders.length === 0) {
+                container.innerHTML = `<div class="col-span-full py-20 text-center text-gray-400 italic">အမှာစာများ မရှိသေးပါ</div>`;
+                return;
+            }
+            container.innerHTML = activeOrders.map(o => `
+                <div class="bg-white rounded-3xl shadow-sm border-t-4 ${o.status === 'ချက်ပြုတ်' ? 'border-orange-500' : 'border-blue-500'} p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-full font-bold text-xs">Table ${o.tableNo}</span>
+                        <span class="text-[10px] text-gray-400 font-bold">${o.timestamp}</span>
+                    </div>
+                    <div class="space-y-2 mb-6 border-b pb-4">
+                        ${o.items.map(i => `<div class="flex justify-between text-sm font-medium"><span>${i.name}</span><span>x${i.qty}</span></div>`).join('')}
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="updateStatus(${o.id}, 'ချက်ပြုတ်')" class="py-2 rounded-xl text-[10px] font-bold ${o.status === 'ချက်ပြုတ်' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-500'}">ချက်ပြုတ်မည်</button>
+                        <button onclick="updateStatus(${o.id}, 'ပြီးပြီ')" class="py-2 rounded-xl text-[10px] font-bold bg-green-50 text-green-600">ပြီးပြီ</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStatus(id, status) {
+            const order = orders.find(o => o.id === id);
+            if (order) { order.status = status; renderKitchen(); renderTables(); }
+        }
+
+        function openCheckout() {
+            closeModal('modal-action');
+            const tableOrders = orders.filter(o => o.tableNo == selectedTable);
+            const container = document.getElementById('checkout-items');
+            document.getElementById('checkout-table-num').innerText = selectedTable;
+            let total = 0;
+            container.innerHTML = tableOrders.map(o => {
+                total += o.total;
+                return o.items.map(i => `<div class="flex justify-between text-sm py-1"><span>${i.name} x ${i.qty}</span><span>${(i.price * i.qty).toLocaleString()}</span></div>`).join('');
+            }).join('');
+            document.getElementById('checkout-total').innerText = total.toLocaleString() + ' Ks';
+            document.getElementById('modal-checkout').style.display = 'flex';
+        }
+
+        function finalizeCheckout() {
+            orders = orders.filter(o => o.tableNo != selectedTable);
+            showToast(`Table ${selectedTable} ငွေရှင်းပြီးပါပြီ။`);
+            closeModal('modal-checkout');
+            renderTables();
+        }
+
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.style.display = 'flex';
+            setTimeout(() => toast.style.display = 'none', 3000);
+        }
+    </script>
+</body>
+</html>
